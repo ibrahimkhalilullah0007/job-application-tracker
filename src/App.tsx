@@ -19,6 +19,7 @@ import {
   type Stage,
   type WorkType,
 } from "./lib/logic";
+import Journey from "./Journey";
 
 type ViewMode = "board" | "list";
 
@@ -381,6 +382,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);
   const [dragOverStage, setDragOverStage] = useState<Stage | null>(null);
+  const [lastDeleted, setLastDeleted] = useState<{ item: Application; index: number } | null>(null);
 
   const today = dateOffset(0);
 
@@ -390,9 +392,32 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 3200);
+    const timer = window.setTimeout(
+      () => {
+        setNotice("");
+        setLastDeleted(null);
+      },
+      lastDeleted ? 9000 : 3200,
+    );
     return () => window.clearTimeout(timer);
-  }, [notice]);
+  }, [notice, lastDeleted]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && formOpen) {
+        setFormOpen(false);
+        return;
+      }
+      if (event.key !== "/" || formOpen) return;
+      const target = event.target as HTMLElement | null;
+      const typing = target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      if (typing) return;
+      event.preventDefault();
+      document.getElementById("applicationSearch")?.focus();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [formOpen]);
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -445,6 +470,7 @@ export default function App() {
 
   function moveToStage(item: Application, stage: Stage) {
     if (item.stage === stage) return;
+    setLastDeleted(null);
     setApplications((current) => moveApplication(current, item.id, stage, today));
     setNotice(item.company + " moved to " + stage + ".");
   }
@@ -508,9 +534,22 @@ export default function App() {
   }
 
   function deleteApplication(item: Application) {
+    const index = applications.findIndex((entry) => entry.id === item.id);
+    setLastDeleted({ item, index: Math.max(0, index) });
     setApplications((current) => current.filter((entry) => entry.id !== item.id));
     if (selectedId === item.id) setSelectedId(null);
     setNotice("Application deleted for " + item.company + ".");
+  }
+
+  function undoDelete() {
+    if (!lastDeleted) return;
+    setApplications((current) => {
+      const next = [...current];
+      next.splice(Math.min(lastDeleted.index, next.length), 0, lastDeleted.item);
+      return next;
+    });
+    setNotice("Application restored for " + lastDeleted.item.company + ".");
+    setLastDeleted(null);
   }
 
   function clearFilters() {
@@ -638,7 +677,22 @@ export default function App() {
 
       {notice && (
         <div className="notice" role="status">
-          {notice}
+          <span>{notice}</span>
+          {lastDeleted && (
+            <button className="noticeUndo" onClick={undoDelete}>
+              Undo delete
+            </button>
+          )}
+          <button
+            className="noticeClose"
+            aria-label="Dismiss message"
+            onClick={() => {
+              setNotice("");
+              setLastDeleted(null);
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
 
@@ -674,6 +728,8 @@ export default function App() {
           </div>
         </section>
 
+        <Journey />
+
         <section className="stats" aria-label="Application statistics">
           <article>
             <strong>{total}</strong>
@@ -706,10 +762,15 @@ export default function App() {
           <label className="searchBox">
             <span>Search applications</span>
             <input
+              id="applicationSearch"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search company, role, place, salary or next step"
             />
+            <small className="searchHint">
+              Press <kbd>/</kbd> anywhere to jump to search.
+            </small>
           </label>
           <label>
             <span>Stage</span>
@@ -749,16 +810,65 @@ export default function App() {
           </label>
         </section>
 
+        {filtersActive && (
+          <div className="filterChips" aria-label="Active filters">
+            <span className="filterChipsLabel">Active filters</span>
+            {query !== "" && (
+              <button className="filterChip" onClick={() => setQuery("")} aria-label="Clear search filter">
+                Search: {query} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            {stageFilter !== "All stages" && (
+              <button
+                className="filterChip"
+                onClick={() => setStageFilter("All stages")}
+                aria-label="Clear stage filter"
+              >
+                Stage: {stageFilter} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            {sourceFilter !== "All sources" && (
+              <button
+                className="filterChip"
+                onClick={() => setSourceFilter("All sources")}
+                aria-label="Clear source filter"
+              >
+                Source: {sourceFilter} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            {workFilter !== "All work types" && (
+              <button
+                className="filterChip"
+                onClick={() => setWorkFilter("All work types")}
+                aria-label="Clear work type filter"
+              >
+                Work type: {workFilter} <span aria-hidden="true">×</span>
+              </button>
+            )}
+            <button className="filterChip clearAll" onClick={clearFilters}>
+              Clear all
+            </button>
+          </div>
+        )}
+
         <div className="resultRow">
           <p>
             Showing {visible.length} of {total} applications. Changes are saved in this browser. Drag a card to a new
             stage, or use the move buttons.
           </p>
           <div className="viewToggle" role="group" aria-label="Choose view">
-            <button className={view === "board" ? "toggleActive" : ""} onClick={() => setView("board")}>
+            <button
+              className={view === "board" ? "toggleActive" : ""}
+              aria-pressed={view === "board"}
+              onClick={() => setView("board")}
+            >
               Board view
             </button>
-            <button className={view === "list" ? "toggleActive" : ""} onClick={() => setView("list")}>
+            <button
+              className={view === "list" ? "toggleActive" : ""}
+              aria-pressed={view === "list"}
+              onClick={() => setView("list")}
+            >
               List view
             </button>
             {filtersActive && (
@@ -1024,11 +1134,17 @@ export default function App() {
                 Close
               </button>
             </div>
+            <p className="formHelper">
+              Company, role and next step are always required. Dates depend on the stage you choose. Press Escape to
+              close without saving.
+            </p>
             <form onSubmit={saveApplication} noValidate>
               <div className="formGrid">
                 <label>
                   <span>Company</span>
                   <input
+                    autoFocus
+                    aria-invalid={Boolean(errors.company)}
                     value={form.company}
                     onChange={(e) => setForm({ ...form, company: e.target.value })}
                     placeholder="Company name"

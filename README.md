@@ -10,6 +10,18 @@ Source code: https://github.com/ibrahimkhalilullah0007/job-application-tracker
 
 Each application records the company, role, stage, priority, salary range, applied date, next step, location, work type and source. A board view shows all six stages side by side, cards move by drag and drop or by button, and a list view pairs the same records with a detail panel. Every number on the page is computed live from the records, so the dashboard always tells the truth about the pipeline.
 
+## Customer journey
+
+Who it is for: a professional tracking many applications at once, who wants every next step dated and visible.
+
+1. Add a role with company, stage, priority, salary range, location, work type, source and a dated next step.
+2. Move it through Saved, Applied, Screening, Interview, Offer and Closed by dragging cards or using the move buttons.
+3. Start with reminders for overdue steps, steps due today and steps due within three days.
+4. Find anything fast with search, stage, source and work type filters, and sorting by date, recency, company or priority.
+5. Read the conversion funnel, interview rate by source and weekly activity, all computed live from the records. Companies shown are sample companies.
+
+Usability touches include undo after a delete, active filter chips with clear all, a slash key shortcut to search, and Escape to close the form.
+
 ## Key features
 
 1. Six stage pipeline covering Saved, Applied, Screening, Interview, Offer and Closed, with drag and drop cards plus move back and move forward buttons.
