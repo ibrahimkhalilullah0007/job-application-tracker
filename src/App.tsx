@@ -1,45 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  PRIORITIES,
+  SOURCES,
+  STAGES,
+  WORK_TYPES,
+  conversionStats,
+  dateOffset,
+  dueState,
+  moveApplication,
+  percent,
+  reminderGroups,
+  sourcePerformance,
+  stageAfter,
+  validateApplication,
+  weeklyActivity,
+  type Application,
+  type Priority,
+  type Stage,
+  type WorkType,
+} from "./lib/logic";
 
-type Stage = "Saved" | "Applied" | "Screening" | "Interview" | "Offer" | "Closed";
-type WorkType = "Remote" | "Hybrid" | "On site";
-type Priority = "High" | "Medium" | "Low";
 type ViewMode = "board" | "list";
 
-interface Application {
-  id: number;
-  company: string;
-  role: string;
-  stage: Stage;
-  appliedDate: string;
-  nextStep: string;
-  nextDate: string;
-  location: string;
-  workType: WorkType;
-  source: string;
-  salary: string;
-  priority: Priority;
-  note: string;
-}
-
-const STAGES: Stage[] = ["Saved", "Applied", "Screening", "Interview", "Offer", "Closed"];
-const WORK_TYPES: WorkType[] = ["Remote", "Hybrid", "On site"];
-const PRIORITIES: Priority[] = ["High", "Medium", "Low"];
-const SOURCES = [
-  "Sample job board",
-  "Sample referral",
-  "Sample company site",
-  "Sample recruiter outreach",
-  "Sample community post",
-];
 const STORAGE_KEY = "jobApplicationTrackerV2";
-
-function dateOffset(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return date.getFullYear() + "-" + month + "-" + day;
-}
 
 function sample(
   id: number,
@@ -367,11 +350,6 @@ function stageClass(stage: Stage): string {
   return stage.toLowerCase();
 }
 
-function percent(part: number, whole: number): number {
-  if (whole === 0) return 0;
-  return Math.round((part / whole) * 100);
-}
-
 const emptyForm = {
   company: "",
   role: "",
@@ -446,18 +424,9 @@ export default function App() {
     return sorted;
   }, [applications, query, stageFilter, sourceFilter, workFilter, sort]);
 
-  const total = applications.length;
-  const sent = applications.filter((item) => item.stage !== "Saved").length;
-  const screeningPlus = applications.filter((item) => ["Screening", "Interview", "Offer"].includes(item.stage)).length;
-  const interviewPlus = applications.filter((item) => ["Interview", "Offer"].includes(item.stage)).length;
-  const offers = applications.filter((item) => item.stage === "Offer").length;
-  const active = applications.filter((item) => item.stage !== "Closed").length;
-  const overdue = applications.filter((item) => item.nextDate && item.nextDate < today && item.stage !== "Closed");
-  const dueToday = applications.filter((item) => item.nextDate === today && item.stage !== "Closed");
-  const dueSoon = applications.filter(
-    (item) => item.nextDate > today && item.nextDate <= dateOffset(3) && item.stage !== "Closed",
-  );
-  const reminders = [...overdue, ...dueToday, ...dueSoon].sort((a, b) => a.nextDate.localeCompare(b.nextDate));
+  const stats = conversionStats(applications);
+  const { total, sent, screeningPlus, interviewPlus, offers, active } = stats;
+  const { overdue, dueToday, dueSoon, reminders } = reminderGroups(applications, today, dateOffset(3));
 
   const funnel = [
     { label: "Tracked roles", count: total },
@@ -467,43 +436,22 @@ export default function App() {
     { label: "Offers", count: offers },
   ];
 
-  const sourceRows = SOURCES.map((source) => {
-    const rows = applications.filter((item) => item.source === source);
-    const interviews = rows.filter((item) => ["Interview", "Offer"].includes(item.stage)).length;
-    return { source, tracked: rows.length, interviews, rate: percent(interviews, rows.length) };
-  }).filter((row) => row.tracked > 0);
+  const sourceRows = sourcePerformance(applications);
 
-  const weekDays = Array.from({ length: 7 }, (_, index) => {
-    const date = dateOffset(index - 6);
-    const sentCount = applications.filter((item) => item.appliedDate === date).length;
-    const dueCount = applications.filter((item) => item.nextDate === date && item.stage !== "Closed").length;
-    const label = new Date(date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" });
-    return { date, label, sentCount, dueCount };
-  });
+  const weekDays = weeklyActivity(applications);
   const weekMax = Math.max(1, ...weekDays.map((day) => Math.max(day.sentCount, day.dueCount)));
   const sentThisWeek = weekDays.reduce((sum, day) => sum + day.sentCount, 0);
   const dueThisWeek = weekDays.reduce((sum, day) => sum + day.dueCount, 0);
 
   function moveToStage(item: Application, stage: Stage) {
     if (item.stage === stage) return;
-    setApplications((current) =>
-      current.map((entry) =>
-        entry.id === item.id
-          ? {
-              ...entry,
-              stage,
-              appliedDate: entry.appliedDate || (stage === "Saved" ? "" : today),
-            }
-          : entry,
-      ),
-    );
+    setApplications((current) => moveApplication(current, item.id, stage, today));
     setNotice(item.company + " moved to " + stage + ".");
   }
 
   function stepStage(item: Application, direction: 1 | -1) {
-    const index = STAGES.indexOf(item.stage) + direction;
-    if (index < 0 || index >= STAGES.length) return;
-    moveToStage(item, STAGES[index]);
+    const next = stageAfter(item.stage, direction);
+    if (next) moveToStage(item, next);
   }
 
   function openAdd() {
@@ -535,19 +483,7 @@ export default function App() {
 
   function saveApplication(event: React.FormEvent) {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
-    if (form.company.trim().length < 2) nextErrors.company = "Please enter the company name.";
-    if (form.role.trim().length < 2) nextErrors.role = "Please enter the role title.";
-    if (form.stage !== "Saved" && !form.appliedDate) {
-      nextErrors.appliedDate = "Please add the applied date for this stage, or choose Saved.";
-    }
-    if (form.appliedDate && form.appliedDate > today) {
-      nextErrors.appliedDate = "The applied date cannot be in the future.";
-    }
-    if (form.nextStep.trim().length < 3) nextErrors.nextStep = "Please add the next step so nothing slips.";
-    if (form.stage !== "Closed" && !form.nextDate) {
-      nextErrors.nextDate = "Please date the next step, or close the record.";
-    }
+    const nextErrors = validateApplication(form, today);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -596,10 +532,10 @@ export default function App() {
     query !== "" || stageFilter !== "All stages" || sourceFilter !== "All sources" || workFilter !== "All work types";
 
   function dueBadge(item: Application) {
-    if (!item.nextDate || item.stage === "Closed") return null;
-    if (item.nextDate < today) return <span className="dueBadge overdue">Overdue</span>;
-    if (item.nextDate === today) return <span className="dueBadge today">Due today</span>;
-    if (item.nextDate <= dateOffset(3)) return <span className="dueBadge soon">Due soon</span>;
+    const state = dueState(item, today, dateOffset(3));
+    if (state === "overdue") return <span className="dueBadge overdue">Overdue</span>;
+    if (state === "today") return <span className="dueBadge today">Due today</span>;
+    if (state === "soon") return <span className="dueBadge soon">Due soon</span>;
     return null;
   }
 

@@ -28,7 +28,7 @@ Each application records the company, role, stage, priority, salary range, appli
 1. React with TypeScript for the interface and the typed application model.
 2. Vite for local development and the production build.
 3. Plain CSS for the design system, board, charts and panels, with no chart library needed.
-4. ESLint and Prettier for consistent, checked code.
+4. ESLint and Prettier for consistent, checked code, with Vitest unit tests for the core logic.
 5. Browser local storage for persistence, with no server and no account needed.
 
 ## How to run
@@ -39,6 +39,20 @@ Each application records the company, role, stage, priority, salary range, appli
 4. Open the local address shown in the terminal.
 5. Run `npm run lint` and `npm run format:check` to check the code.
 6. Run `npm run build` to check the production build.
+
+## Architecture
+
+The interface lives in `src/App.tsx` and renders the board, list, charts, reminders and the add and edit modal. All pure business logic lives in `src/lib/logic.ts`, separate from React, so it can be tested on its own. That module owns the typed application model, the six stage list, conversion statistics, due date classification, reminder grouping, source performance, weekly activity, stage transitions and form validation. The component keeps only view state such as filters, sorting, the selected record and the open modal, and every number on screen comes from the logic module applied to the current records.
+
+The data model is one typed record per application with company, role, stage, priority, salary range, applied date, next step, next step date, location, work type, source and notes. Dates are stored as plain calendar strings, which keeps sorting and due date comparison simple and free of timezone surprises. Records persist in browser local storage under a versioned key, so a future shape change can migrate cleanly instead of breaking saved data.
+
+Key decisions worth noting. Statistics are always computed from the records and never stored, so they cannot drift from the truth. Overdue and due soon states are derived from the next step date at render time rather than saved as flags. Drag and drop uses the native browser events with button alternatives beside every card, so the pipeline still works with a keyboard or on a touch screen.
+
+Honest limitations. This is a portfolio build with sample data and no account system, so records live in one browser only. A production version would add authentication, a hosted database so the pipeline follows the user across devices, email or push reminders before a next step falls due, calendar sync for interviews, and a server side audit trail of stage changes.
+
+## Tests
+
+Automated unit tests cover the logic module, including conversion statistics, stage transitions at both ends of the pipeline, due date classification, reminder grouping, source performance, weekly activity and validation rules. Run them with `npm test`. Lint, format and the production build run with `npm run lint`, `npm run format:check` and `npm run build`.
 
 ## Sample data note
 
