@@ -702,93 +702,6 @@ export default function App() {
           </article>
         </section>
 
-        <section className="insightGrid" aria-label="Conversion and weekly activity">
-          <article className="panelCard">
-            <div className="panelHead">
-              <h2>Conversion funnel</h2>
-              <p>Computed from the current records.</p>
-            </div>
-            <div className="funnel">
-              {funnel.map((row) => (
-                <div className="funnelRow" key={row.label}>
-                  <span className="funnelLabel">{row.label}</span>
-                  <span className="funnelTrack">
-                    <span className="funnelBar" style={{ width: Math.max(4, percent(row.count, total)) + "%" }} />
-                  </span>
-                  <strong>
-                    {row.count} ({percent(row.count, total)} percent)
-                  </strong>
-                </div>
-              ))}
-            </div>
-            <h3 className="subHead">Interview rate by source</h3>
-            <div className="sourceTable" role="table" aria-label="Interview rate by source">
-              {sourceRows.map((row) => (
-                <div className="sourceRow" role="row" key={row.source}>
-                  <span>{row.source}</span>
-                  <span>
-                    {row.interviews} of {row.tracked} tracked
-                  </span>
-                  <strong>{row.rate} percent</strong>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="panelCard">
-            <div className="panelHead">
-              <h2>Weekly activity</h2>
-              <p>
-                {sentThisWeek} applications sent and {dueThisWeek} next steps dated in the last seven days.
-              </p>
-            </div>
-            <div className="weekChart" aria-label="Applications sent and next steps due per day">
-              {weekDays.map((day) => (
-                <div className="weekDay" key={day.date}>
-                  <div className="weekBars">
-                    <span
-                      className="weekBar sentBar"
-                      style={{ height: Math.max(6, (day.sentCount / weekMax) * 100) + "%" }}
-                      title={day.sentCount + " sent"}
-                    />
-                    <span
-                      className="weekBar dueBar"
-                      style={{ height: Math.max(6, (day.dueCount / weekMax) * 100) + "%" }}
-                      title={day.dueCount + " due"}
-                    />
-                  </div>
-                  <strong>
-                    {day.sentCount} / {day.dueCount}
-                  </strong>
-                  <span>{day.label}</span>
-                </div>
-              ))}
-            </div>
-            <p className="legend">
-              <span className="legendDot sentDot" /> Applications sent
-              <span className="legendDot dueDot" /> Next steps due
-            </p>
-            <h3 className="subHead">Reminders</h3>
-            {reminders.length === 0 ? (
-              <p className="mutedDark">Nothing is overdue or due within three days. Enjoy the calm.</p>
-            ) : (
-              <ul className="reminderList">
-                {reminders.slice(0, 6).map((item) => (
-                  <li key={item.id} className={item.nextDate < today ? "reminderOverdue" : ""}>
-                    <button onClick={() => setSelectedId(item.id)}>
-                      <strong>{item.company}</strong>
-                      <span>
-                        {item.nextStep}, by {formatDate(item.nextDate)}
-                      </span>
-                    </button>
-                    {dueBadge(item)}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </article>
-        </section>
-
         <section className="toolbar" aria-label="Application filters">
           <label className="searchBox">
             <span>Search applications</span>
@@ -1006,6 +919,92 @@ export default function App() {
             </div>
           </section>
         )}
+        <section className="insightGrid" aria-label="Conversion and weekly activity">
+          <article className="panelCard">
+            <div className="panelHead">
+              <h2>Conversion funnel</h2>
+              <p>Computed from the current records.</p>
+            </div>
+            <div className="funnel">
+              {funnel.map((row, index) => (
+                <div className={"funnelRow" + (index === funnel.length - 1 ? " milestone" : "")} key={row.label}>
+                  <span className="funnelLabel">{row.label}</span>
+                  <span className="funnelTrack">
+                    <span className="funnelBar" style={{ width: Math.max(4, percent(row.count, total)) + "%" }} />
+                  </span>
+                  <strong>
+                    {row.count} ({percent(row.count, total)} percent)
+                  </strong>
+                </div>
+              ))}
+            </div>
+            <h3 className="subHead">Interview rate by source</h3>
+            <div className="sourceTable" role="table" aria-label="Interview rate by source">
+              {sourceRows.map((row) => (
+                <div className="sourceRow" role="row" key={row.source}>
+                  <span>{row.source}</span>
+                  <span>
+                    {row.interviews} of {row.tracked} tracked
+                  </span>
+                  <strong>{row.rate} percent</strong>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="panelCard">
+            <div className="panelHead">
+              <h2>Weekly activity</h2>
+              <p>
+                {sentThisWeek} applications sent and {dueThisWeek} next steps dated in the last seven days.
+              </p>
+            </div>
+            <div className="weekChart" aria-label="Applications sent and next steps due per day">
+              {weekDays.map((day) => (
+                <div className="weekDay" key={day.date}>
+                  <div className="weekBars">
+                    <span
+                      className="weekBar sentBar"
+                      style={{ height: Math.max(6, (day.sentCount / weekMax) * 100) + "%" }}
+                      title={day.sentCount + " sent"}
+                    />
+                    <span
+                      className="weekBar dueBar"
+                      style={{ height: Math.max(6, (day.dueCount / weekMax) * 100) + "%" }}
+                      title={day.dueCount + " due"}
+                    />
+                  </div>
+                  <strong>
+                    {day.sentCount} / {day.dueCount}
+                  </strong>
+                  <span>{day.label}</span>
+                </div>
+              ))}
+            </div>
+            <p className="legend">
+              <span className="legendDot sentDot" /> Applications sent
+              <span className="legendDot dueDot" /> Next steps due
+            </p>
+            <h3 className="subHead">Reminders</h3>
+            {reminders.length === 0 ? (
+              <p className="mutedDark">Nothing is overdue or due within three days. Enjoy the calm.</p>
+            ) : (
+              <ul className="reminderList">
+                {reminders.slice(0, 6).map((item) => (
+                  <li key={item.id} className={item.nextDate < today ? "reminderOverdue" : ""}>
+                    <button onClick={() => setSelectedId(item.id)}>
+                      <strong>{item.company}</strong>
+                      <span>
+                        {item.nextStep}, by {formatDate(item.nextDate)}
+                      </span>
+                    </button>
+                    {dueBadge(item)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        </section>
       </main>
 
       {formOpen && (
