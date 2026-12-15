@@ -20,6 +20,7 @@ import {
   type WorkType,
 } from "./lib/logic";
 import Journey from "./Journey";
+import { databaseMode, databaseModeLabel } from "./lib/supabase";
 
 type ViewMode = "board" | "list";
 
@@ -706,7 +707,9 @@ export default function App() {
               All companies on this page are sample companies, and every number below is computed live from the records
               you see.
             </p>
-            <p className="sampleNote">Sample data only. Nothing here is a real application.</p>
+            <p className="sampleNote">
+              Sample data only. Nothing here is a real application. {databaseModeLabel(databaseMode)}.
+            </p>
           </div>
           <div className="focusCard">
             <span>Needs attention now</span>

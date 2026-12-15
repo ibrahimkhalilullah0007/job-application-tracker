@@ -33,7 +33,7 @@ Usability touches include undo after a delete, active filter chips with clear al
 7. Sorting by next step date, recent application, company name or priority.
 8. Add and edit modal with validation for company, role, applied date and next step, including a guard against future applied dates.
 9. Rich sample data with eighteen varied records across roles, stages, sources, salaries and priorities.
-10. Browser storage persistence, a restore sample data action, clear empty states and a responsive layout with no sideways scrolling on phones.
+10. Browser storage persistence in demo mode, a Supabase database layer ready for real storage when keys are supplied, a restore sample data action, clear empty states and a responsive layout with no sideways scrolling on phones.
 
 ## Stack
 
@@ -41,7 +41,7 @@ Usability touches include undo after a delete, active filter chips with clear al
 2. Vite for local development and the production build.
 3. Plain CSS for the design system, board, charts and panels, with no chart library needed.
 4. ESLint and Prettier for consistent, checked code, with Vitest unit tests for the core logic.
-5. Browser local storage for persistence, with no server and no account needed.
+5. Browser local storage for persistence in demo mode, with a Supabase client layer ready for hosted storage and no account needed for the demo.
 
 ## How to run
 
@@ -56,11 +56,17 @@ Usability touches include undo after a delete, active filter chips with clear al
 
 The interface lives in `src/App.tsx` and renders the board, list, charts, reminders and the add and edit modal. All pure business logic lives in `src/lib/logic.ts`, separate from React, so it can be tested on its own. That module owns the typed application model, the six stage list, conversion statistics, due date classification, reminder grouping, source performance, weekly activity, stage transitions and form validation. The component keeps only view state such as filters, sorting, the selected record and the open modal, and every number on screen comes from the logic module applied to the current records.
 
-The data model is one typed record per application with company, role, stage, priority, salary range, applied date, next step, next step date, location, work type, source and notes. Dates are stored as plain calendar strings, which keeps sorting and due date comparison simple and free of timezone surprises. Records persist in browser local storage under a versioned key, so a future shape change can migrate cleanly instead of breaking saved data.
+The data model is one typed record per application with company, role, stage, priority, salary range, applied date, next step, next step date, location, work type, source and notes. Dates are stored as plain calendar strings, which keeps sorting and due date comparison simple and free of timezone surprises. Records persist in browser local storage under a versioned key in demo mode, so a future shape change can migrate cleanly instead of breaking saved data. The database layer in `src/lib/supabase.ts` owns environment based config, the lazy Supabase client, row mapping and repository calls, and `supabase/schema.sql` owns the table and its row level security policies.
 
 Key decisions worth noting. Statistics are always computed from the records and never stored, so they cannot drift from the truth. Overdue and due soon states are derived from the next step date at render time rather than saved as flags. Drag and drop uses the native browser events with button alternatives beside every card, so the pipeline still works with a keyboard or on a touch screen.
 
-Honest limitations. This is a portfolio build with sample data and no account system, so records live in one browser only. A production version would add authentication, a hosted database so the pipeline follows the user across devices, email or push reminders before a next step falls due, calendar sync for interviews, and a server side audit trail of stage changes.
+Honest limitations. This is a portfolio build with sample data, and the live demo runs in demo mode with no keys set, so records live in one browser only. The Supabase layer and schema are in the repository and ready, and a production version would connect them with authentication so the pipeline follows the user across devices, plus email or push reminders before a next step falls due, calendar sync for interviews, and a server side audit trail of stage changes.
+
+## Database with Supabase
+
+The app decides its storage mode once, from the environment. With no keys set it runs in clearly labelled demo mode and records stay in browser localStorage, which is how the live demo works for every visitor. To use a real database, create a free Supabase project, run `supabase/schema.sql` in its SQL editor, then copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from your project API settings. Keys live only in environment variables, never in code, and the service role key must never be used in a browser app.
+
+Row level security is on from the start. Every policy compares the record owner with the signed in user and there is no public read policy, so the anon key alone can read nothing. The table checks stage, work type and priority against the same value lists the interface uses, so invalid records are refused by the database as well as by the form.
 
 ## Tests
 
